@@ -2,7 +2,7 @@
 
 Shared types for the [coopkit](https://github.com/cppserbia/coopkit) toolkit. Two shapes live here:
 
-- **`NormalizedEvent`** — the platform-neutral event description that all coopkit automation packages (`@coopkit/meetup`, `@coopkit/banners`, `@coopkit/social`) consume. Adopters with any source-of-truth (markdown files, README bullets, YAML data, a CMS) produce these.
+- **`NormalizedEvent`** — the platform-neutral event description that coopkit's automation packages consume, currently [`@coopkit/meetup`](https://www.npmjs.com/package/@coopkit/meetup). Adopters with any source-of-truth (markdown files, README bullets, YAML data, a CMS) produce these.
 - **`EventFrontmatter`** — the YAML frontmatter shape used by adopters whose source-of-truth is one markdown file per event.
 
 Plus a `frontmatterToNormalizedEvent()` helper for the common file-per-event case.
@@ -16,7 +16,7 @@ npm install @coopkit/core
 
 > Ships compiled ESM + type declarations. Works under **Node 18+** and **Bun 1.3+**.
 
-## Two paths into the automation packages
+## Two ways to build an event
 
 ### File-per-event source (cppserbia pattern)
 
@@ -27,7 +27,7 @@ import { frontmatterToNormalizedEvent } from "@coopkit/core";
 const raw = readFileSync("events/2026-05-09-my-event.md", "utf8");
 const { data, content } = matter(raw);
 const event = frontmatterToNormalizedEvent("2026-05-09-my-event", data, content);
-// → pass `event` to any @coopkit/* package
+// → pass `event` to createMeetupDraft() from @coopkit/meetup
 ```
 
 Or use `@coopkit/meetup`'s `createMeetupDraftFromFile()` which does this for you.
@@ -63,7 +63,7 @@ interface NormalizedEvent {
   description?: string;       // plain text or Markdown
   duration?: string;          // ISO-8601 (e.g. "PT2H")
   venueKey?: string;          // resolves against your venue map
-  speaker?: { name: string; avatarUrl?: string; bioMarkdown?: string };
+  speaker?: { name: string; avatarUrl?: string; bioMarkdown?: string; socialUrls?: string[] };
   imageUrl?: string;          // banner URL
   recordingUrl?: string;
   registrationUrl?: string;

@@ -5,15 +5,9 @@
 `coopkit` is a monorepo of small, composable packages and reusable GitHub Actions that automate the work of running a community meetup, user group, or conference. It treats **a Git repo of Markdown files as the source of truth for events** — no database, no SaaS lock-in — and layers automation on top of pull requests:
 
 - **`@coopkit/meetup`** — create Meetup.com Draft events from a PR
-- **`@coopkit/banners`** _(coming in Phase 3)_ — generate multi-format event banners from SVG templates
-- **`@coopkit/social`** _(coming in Phase 2)_ — draft localized social-media posts with an LLM and publish on merge
-- **`@coopkit/frontmatter`** — the shared event-frontmatter type contract
+- **`@coopkit/core`** — the shared event type contract
 
-Each package is independently versioned and consumable on its own. The reusable GitHub workflows under [`workflows/`](./workflows) wrap them into ready-to-call CI jobs.
-
-## Status
-
-Phase 1 (Meetup) is the first extracted subsystem. See [the plan](#roadmap) for what comes next.
+Each package is consumable on its own. The reusable GitHub workflows under [`workflows/`](./workflows) wrap them into ready-to-call CI jobs.
 
 ## Why "coopkit"?
 
@@ -23,28 +17,31 @@ Cooperative — as in worker co-ops, platform co-ops, the cooperative movement. 
 
 Each package has its own README. The fastest path for a new adopter is:
 
-1. Drop a `coopkit.config.json` at the root of your events repo describing your Meetup group, venue map, etc.
+1. Drop a `coopkit.config.json` at the root of your events repo. Each package reads its own section of it.
 2. Reference one of the [reusable workflows](./workflows) from your repo's `.github/workflows/`.
 3. Open a PR that adds an event Markdown file with the expected frontmatter.
 
 See [`packages/meetup/README.md`](./packages/meetup/README.md) for the Meetup-specific setup.
 
-## Roadmap
+### Event files
 
-- **Phase 1** — `@coopkit/meetup` + reusable workflow _(in progress)_
-- **Phase 2** — `@coopkit/social` with multi-language (locale-list configurable; default monoglot)
-- **Phase 3** — `@coopkit/banners` with a documented SVG template contract
+Each event is one Markdown file. The frontmatter holds the details, and the body is the description:
 
-## Development
+```markdown
+---
+title: Modern C++ Ranges in Practice
+date: 2026-11-18T18:00:00Z
+duration: PT2H
+venues: ["Venue Name, City, cc"]
+imageUrl: https://example.com/banner.jpg
+---
 
-Requires [Bun](https://bun.sh) 1.3+.
+# Modern C++ Ranges in Practice
 
-```bash
-bun install
-bun test        # via turbo, all packages
-bun run typecheck
-bun run lint
+The event description goes here.
 ```
+
+You can add your own fields; coopkit ignores the ones it doesn't know. If your events live somewhere else, such as a YAML file or a CMS, convert them to a `NormalizedEvent` instead. See [`packages/core/README.md`](./packages/core/README.md).
 
 ## License
 
