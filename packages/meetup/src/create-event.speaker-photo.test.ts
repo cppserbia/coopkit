@@ -119,9 +119,23 @@ describe("speaker photo: happy path", () => {
         groupId: "4242",
         eventId: "900001",
         photoType: "EVENT_PHOTO",
-        contentType: "PNG",
+        contentType: "JPEG",
         setAsMain: false,
       },
+    ]);
+  });
+
+  // Meetup accepts a photo declared as PNG but never serves it. The fake's
+  // images are all PNGs, so this covers the featured photo and the headshot.
+  it("declares PNG images as JPEG, in the mutation and in the upload", async () => {
+    await draft({ event: { ...EVENT, imageUrl: `${IMAGE_HOST}/banner.png` } });
+    expect(fake.inputs("createGroupEventPhoto").map((i) => i.contentType)).toEqual([
+      "JPEG",
+      "JPEG",
+    ]);
+    expect(fake.inputs("upload")).toEqual([
+      { contentType: "image/jpeg" },
+      { contentType: "image/jpeg" },
     ]);
   });
 

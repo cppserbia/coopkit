@@ -268,11 +268,10 @@ among the event's photos.
 featured `imageUrl`, which takes only URLs, so a filesystem path (which
 `NormalizedSpeaker` also allows) is skipped with a warning.
 
-> **Not yet verified against the live API.** The upload is the same one the
-> featured photo uses, but attaching it through `speakerDetails.photoId` on
-> `editEvent` has not been exercised on a real Pro event. `speakerPhotoAttached:
-> true` means Meetup accepted the edit, not that anyone has seen the photo on
-> the page, so check the first draft by hand.
+Checked on a real Pro draft: `editEvent` sets the photo and leaves the rest of
+the event alone (time, duration, venue, description, featured photo, links).
+`speakerPhotoAttached: true` still only means Meetup accepted the edit, so look
+at the first draft before you publish it.
 
 ### Hosts
 

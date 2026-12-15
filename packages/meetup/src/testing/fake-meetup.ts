@@ -35,7 +35,10 @@ export interface FakeCall {
   /** "token", "image", "upload", or the GraphQL root field (e.g. "createEvent"). */
   op: string;
   url: string;
-  /** GraphQL `input` variable, or the variables object when there is no input. */
+  /**
+   * GraphQL `input` variable, or the variables object when there is no input.
+   * For "upload", the Content-Type header the bytes were sent with.
+   */
   input?: Record<string, unknown>;
 }
 
@@ -105,7 +108,8 @@ export function createFakeMeetup(options: FakeMeetupOptions = {}) {
     }
 
     if (url.startsWith(UPLOAD_PREFIX) && method === "PUT") {
-      calls.push({ op: "upload", url });
+      const contentType = new Headers(init?.headers).get("content-type");
+      calls.push({ op: "upload", url, input: { contentType } });
       return new Response(null, { status: 200 });
     }
 
@@ -126,7 +130,7 @@ export function createFakeMeetup(options: FakeMeetupOptions = {}) {
       handle(urlOf(input), init)) as unknown as typeof fetch,
     /** Every call but the token exchange, by op name, in order. */
     ops: (): string[] => calls.filter((c) => c.op !== "token").map((c) => c.op),
-    /** The `input` of each call to a GraphQL root field, in order. */
+    /** The `input` of each call to a GraphQL root field or "upload", in order. */
     inputs: (op: string): Array<Record<string, unknown>> =>
       calls.filter((c) => c.op === op).map((c) => c.input ?? {}),
   };
