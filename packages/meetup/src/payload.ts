@@ -155,6 +155,12 @@ export function buildCreateEventPayloadWithMap(
   });
 }
 
+/**
+ * Map an image's Content-Type header to Meetup's PhotoContentType.
+ *
+ * @deprecated Not used for uploads anymore: Meetup never serves a photo that
+ * was declared as PNG. Declare every photo as `"JPEG"` instead.
+ */
 export function detectContentType(header: string | null | undefined): "JPEG" | "PNG" | "GIF" {
   const normalized = (header ?? "").toLowerCase();
   if (normalized.includes("png")) return "PNG";

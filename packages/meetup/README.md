@@ -2,7 +2,7 @@
 
 > Create Meetup.com Draft events from anywhere — a markdown file, a form input, a `NormalizedEvent` in your own code.
 
-Library + CLI for creating Meetup.com Draft events. Part of the [coopkit](https://github.com/cppserbia/coopkit) toolkit.
+Library + CLI for creating Meetup.com Draft events. An organizer reviews and publishes each draft on Meetup. Part of the [coopkit](https://github.com/cppserbia/coopkit) toolkit.
 
 Three usage patterns:
 
@@ -86,9 +86,8 @@ the API accepts no offset. So `event.date` has two possible readings, and the
   `"timezone": "America/Chicago"` creates an **11:00** event. DST is handled per
   date.
 - **`timezone` omitted** — `event.date`'s UTC clock reading is used verbatim, so
-  `2026-08-14T18:00:00Z` creates an **18:00** local event. This is the original
-  behaviour and stays the default, because some adopters store local wall time
-  with a nominal `Z` suffix.
+  `2026-08-14T18:00:00Z` creates an **18:00** local event. This is the default,
+  for sources that store local wall time with a nominal `Z` suffix.
 
 Omitting `timezone` when your dates really are UTC silently shifts every event
 by the zone's offset, so set it whenever your source stores real instants.
@@ -149,7 +148,7 @@ report `CPPTORONTO` where your config says `cpptoronto`).
 > ```
 >
 > A run that targets one group (no `--groups`, or `--groups cpp-serbia`) uses that
-> group's `groupTimezones` entry if it has one, else `timezone`, as before. Without
+> group's `groupTimezones` entry if it has one, else `timezone`. Without
 > `timezone` nothing is looked up: a group with no `groupTimezones` entry keeps the
 > wall-time reading described in [Timezones](#timezones--read-this-if-your-dates-are-utc).
 
@@ -161,9 +160,8 @@ bunx coopkit-meetup create-from-json --groups all --dry-run event.json
 bunx coopkit-meetup create-from-json --groups "cpp-serbia,CPPTORONTO" event.json
 ```
 
-Without `--groups` only `groupUrlname` is used, and `--output` keeps its
-original single-event shape — so existing setups are unaffected. With
-`--groups`, `--output` gets a per-group breakdown instead:
+Without `--groups` only `groupUrlname` is used, and `--output` describes that
+one event. With `--groups`, `--output` gets a per-group breakdown instead:
 
 ```json
 {
@@ -236,11 +234,11 @@ group urlnames (case-insensitive):
 "speakerPhoto": ["cpp-serbia"]
 ```
 
-Without it nothing changes from v0.3.0: no upload, no `editEvent`, no extra
-log lines, and `speakerPhotoAttached` is `false`. In the library API the same
-switch is `includeSpeakerPhoto: true` on `createMeetupDraft` (or on a group
-passed to `createMeetupDrafts`), next to `includeSpeaker`; there is no config
-to check there, so without `includeSpeaker` it simply does nothing.
+Without it no photo is uploaded and `speakerPhotoAttached` is `false`. In the
+library API the same switch is `includeSpeakerPhoto: true` on
+`createMeetupDraft` (or on a group passed to `createMeetupDrafts`), next to
+`includeSpeaker`; there is no config to check there, so without `includeSpeaker`
+it simply does nothing.
 
 The photo belongs to the speaker profile, so **every group `speakerPhoto` covers
 must also have `speakerDetails`**. A config where one does not is refused when
@@ -268,11 +266,8 @@ among the event's photos.
 featured `imageUrl`, which takes only URLs, so a filesystem path (which
 `NormalizedSpeaker` also allows) is skipped with a warning.
 
-> **Not yet verified against the live API.** The upload is the same one the
-> featured photo uses, but attaching it through `speakerDetails.photoId` on
-> `editEvent` has not been exercised on a real Pro event. `speakerPhotoAttached:
-> true` means Meetup accepted the edit, not that anyone has seen the photo on
-> the page, so check the first draft by hand.
+`speakerPhotoAttached: true` means Meetup accepted the photo, not that it shows
+on the page, so look at the draft before you publish it.
 
 ### Hosts
 
@@ -299,6 +294,8 @@ bunx coopkit-meetup list-venues --group your-group-slug
 ## CLI
 
 ### File-per-event
+
+The [event file](https://github.com/cppserbia/coopkit#event-files) needs `title`, `date`, `duration` and `venues` in its frontmatter. The first entry in `venues` must be a key in the config's venue map. `imageUrl` is optional and becomes the featured photo.
 
 ```bash
 bunx coopkit-meetup create --dry-run events/2026-04-29-My-Event.md
@@ -382,7 +379,7 @@ Lower-level building blocks (`createMeetupClient`, `buildCreateEventPayload`, `r
 
 ## GitHub Actions
 
-Two reusable workflows live in the [coopkit repo](https://github.com/cppserbia/coopkit):
+Two reusable workflows live in the [coopkit repo](https://github.com/cppserbia/coopkit), and there is an action on the GitHub Marketplace:
 
 ### `_meetup-event-draft.yml` — PR-label-triggered (file-per-event)
 
@@ -433,7 +430,11 @@ jobs:
     secrets: inherit
 ```
 
-Required secrets for both: `MEETUP_CLIENT_KEY`, `MEETUP_MEMBER_ID`, `MEETUP_SIGNING_KEY_ID`, `MEETUP_PRIVATE_KEY` (PEM contents).
+### Create Meetup Draft Event — as a step in your own workflow
+
+The [Marketplace action](https://github.com/marketplace/actions/create-meetup-draft-event) (`cppserbia/coopkit-meetup-action@v1`) takes the event fields as inputs and returns the draft's ID and URL as outputs. Use it when your workflow builds the event itself or does something with the result.
+
+Required secrets for all three: `MEETUP_CLIENT_KEY`, `MEETUP_MEMBER_ID`, `MEETUP_SIGNING_KEY_ID`, `MEETUP_PRIVATE_KEY` (PEM contents).
 
 ## Troubleshooting
 

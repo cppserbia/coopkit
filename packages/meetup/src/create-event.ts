@@ -13,7 +13,6 @@ import { fetchGroupInfo } from "./list-groups.js";
 import {
   type CreateEventPayload,
   buildCreateEventPayload,
-  detectContentType,
   isEventAlreadyCreated,
   stripLeadingHeading,
 } from "./payload.js";
@@ -112,6 +111,13 @@ async function callCreateEvent(
  * Upload an image as a photo of `eventId` and return the new photo's ID.
  * Meetup's flow is two steps: `createGroupEventPhoto` registers the photo and
  * hands back an `uploadUrl`, then the bytes are PUT there.
+ *
+ * Every image is declared as JPEG, whatever it really is. A photo declared as
+ * PNG uploads without an error but is never served, at any size, so the event
+ * shows no photo. Meetup reads the real format from the bytes: PNG, GIF and
+ * WebP files declared as JPEG all work (checked against the live API,
+ * December 2026). The PUT has to send the same type, because the upload URL is
+ * signed for it.
  */
 async function uploadEventPhoto(
   client: MeetupClient,
@@ -122,8 +128,6 @@ async function uploadEventPhoto(
   if (!imgResp.ok) {
     throw new Error(`Failed to fetch image ${imageUrl}: ${imgResp.status}`);
   }
-  const contentTypeHeader = imgResp.headers.get("content-type");
-  const contentType = detectContentType(contentTypeHeader);
   const buffer = Buffer.from(await imgResp.arrayBuffer());
 
   const photoResp = await client.graphql<{
@@ -137,7 +141,7 @@ async function uploadEventPhoto(
       groupId,
       eventId,
       photoType: "EVENT_PHOTO",
-      contentType,
+      contentType: "JPEG",
       setAsMain,
     },
   });
@@ -153,7 +157,7 @@ async function uploadEventPhoto(
     throw new MeetupApiError("createGroupEventPhoto returned no photo or uploadUrl.");
   }
 
-  await client.uploadPhoto(uploadUrl, buffer, contentTypeHeader ?? "image/jpeg");
+  await client.uploadPhoto(uploadUrl, buffer, "image/jpeg");
   return photo.id;
 }
 
