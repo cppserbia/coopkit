@@ -2,6 +2,8 @@
 # imported dictionaries. One word per line. Comments begin with '#'.
 # Keep entries lowercase unless the cased form is the one that appears
 # in source (proper nouns, acronyms).
+artboard
+Backblaze
 Beograd
 biomejs
 bunx
@@ -10,6 +12,7 @@ citty
 codepath
 coopkit
 cppserbia
+Čukić
 cyanogenmod
 dedup
 devDep
@@ -23,6 +26,7 @@ frontmatter
 globalcpp
 hackathon
 headshot
+Inkscape
 jekyllrb
 Lemire
 linkedom
@@ -32,17 +36,22 @@ monorepo
 mozjpeg
 namespaces
 opengraph
+Petrović
 postbuild
 prebuild
+resvg
 slackbots
 slugified
+sodipodi
 sortable
 Startit
 tokenless
 tspan
+ttcf
 unstaged
 urlname
 venueKey
 writeback
 yamllint
 youtu
+Ћирилица
