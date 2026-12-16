@@ -2,7 +2,7 @@
 
 Shared types for the [coopkit](https://github.com/cppserbia/coopkit) toolkit. Two shapes live here:
 
-- **`NormalizedEvent`** — the platform-neutral event description that coopkit's automation packages consume, currently [`@coopkit/meetup`](https://www.npmjs.com/package/@coopkit/meetup). Adopters with any source-of-truth (markdown files, README bullets, YAML data, a CMS) produce these.
+- **`NormalizedEvent`** — the platform-neutral event description that coopkit's automation packages consume: [`@coopkit/meetup`](https://www.npmjs.com/package/@coopkit/meetup) and [`@coopkit/banners`](https://www.npmjs.com/package/@coopkit/banners). Adopters with any source-of-truth (markdown files, README bullets, YAML data, a CMS) produce these.
 - **`EventFrontmatter`** — the YAML frontmatter shape used by adopters whose source-of-truth is one markdown file per event.
 
 Plus a `frontmatterToNormalizedEvent()` helper for the common file-per-event case.

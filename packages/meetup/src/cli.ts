@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import type { NormalizedEvent } from "@coopkit/core";
+import { parseNormalizedEvent } from "@coopkit/core";
 import { defineCommand, runMain } from "citty";
 import { loadMeetupConfig, resolveGroupTargets } from "./config.js";
 import {
@@ -140,24 +140,6 @@ const createCmd = defineCommand({
 
 function readStdin(): string {
   return fs.readFileSync(0, "utf8");
-}
-
-function parseNormalizedEvent(json: string): NormalizedEvent {
-  const obj = JSON.parse(json) as Partial<NormalizedEvent> & { date?: string | Date };
-  if (!obj.id || typeof obj.id !== "string") {
-    throw new Error("JSON input is missing required `id` field (string).");
-  }
-  if (!obj.title || typeof obj.title !== "string") {
-    throw new Error("JSON input is missing required `title` field (string).");
-  }
-  if (!obj.date) {
-    throw new Error("JSON input is missing required `date` field (ISO string or Date).");
-  }
-  const date = obj.date instanceof Date ? obj.date : new Date(obj.date);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error(`JSON input has invalid \`date\`: ${String(obj.date)}`);
-  }
-  return { ...obj, date } as NormalizedEvent;
 }
 
 const createFromJsonCmd = defineCommand({

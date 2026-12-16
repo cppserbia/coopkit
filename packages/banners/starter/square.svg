@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+  <defs>
+    <clipPath id="avatar_clip"><circle cx="850" cy="250" r="150"/></clipPath>
+  </defs>
+
+  <rect width="1080" height="1080" fill="#0f172a"/>
+  <g fill="none" stroke="#38bdf8" stroke-width="2">
+    <circle cx="850" cy="250" r="174" stroke-opacity="0.5"/>
+    <circle cx="850" cy="250" r="210" stroke-opacity="0.3"/>
+    <circle cx="850" cy="250" r="262" stroke-opacity="0.18"/>
+    <circle cx="850" cy="250" r="330" stroke-opacity="0.1"/>
+  </g>
+
+  <!-- Shown when the event has no speaker photo; the photo covers it otherwise. -->
+  <circle cx="850" cy="250" r="150" fill="#38bdf8" fill-opacity="0.12"/>
+  <image x="775" y="175" width="150" height="150" href="logo.svg"/>
+
+  <!-- "<field>_group" is hidden when the event has no such field. -->
+  <g id="avatar_group">
+    <circle cx="850" cy="250" r="150" fill="#0f172a"/>
+    <image id="avatar" x="700" y="100" width="300" height="300" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatar_clip)" href="avatar.svg"/>
+    <circle cx="850" cy="250" r="150" fill="none" stroke="#38bdf8" stroke-width="5"/>
+  </g>
+
+  <image x="80" y="80" width="80" height="80" preserveAspectRatio="xMinYMid meet" href="logo.svg"/>
+  <text x="182" y="135" font-family="IBM Plex Sans" font-weight="600" font-size="42" fill="#f8fafc">Your Community</text>
+
+  <!-- "<text id>_box" is a hidden guide: the text shrinks to its width. -->
+  <text id="title_1" x="80" y="520" font-family="IBM Plex Sans" font-weight="600" font-size="84" fill="#f8fafc">Your talk title</text>
+  <rect id="title_1_box" x="80" y="528" width="920" height="4" fill="#ff00ff" display="none"/>
+  <text id="title_2" x="80" y="620" font-family="IBM Plex Sans" font-weight="600" font-size="84" fill="#f8fafc">goes on these lines</text>
+  <rect id="title_2_box" x="80" y="628" width="920" height="4" fill="#ff00ff" display="none"/>
+  <text id="title_3" x="80" y="720" font-family="IBM Plex Sans" font-weight="600" font-size="84" fill="#f8fafc">and wraps to fit</text>
+  <rect id="title_3_box" x="80" y="728" width="920" height="4" fill="#ff00ff" display="none"/>
+  <text id="title_4" x="80" y="820" font-family="IBM Plex Sans" font-weight="600" font-size="84" fill="#f8fafc">the template</text>
+  <rect id="title_4_box" x="80" y="828" width="920" height="4" fill="#ff00ff" display="none"/>
+
+  <text id="speaker" x="80" y="905" font-family="IBM Plex Sans" font-weight="600" font-size="48" fill="#38bdf8">Speaker Name</text>
+  <rect id="speaker_box" x="80" y="913" width="920" height="4" fill="#ff00ff" display="none"/>
+  <text id="date" x="80" y="963" font-family="IBM Plex Sans" font-weight="400" font-size="37" fill="#f8fafc">Wednesday, January 1, 2030</text>
+  <rect id="date_box" x="80" y="971" width="920" height="4" fill="#ff00ff" display="none"/>
+  <text id="venue" x="80" y="1012" font-family="IBM Plex Sans" font-weight="400" font-size="37" fill="#a3b1c6">Venue, City</text>
+  <rect id="venue_box" x="80" y="1020" width="920" height="4" fill="#ff00ff" display="none"/>
+</svg>
