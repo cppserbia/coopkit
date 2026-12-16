@@ -1,0 +1,308 @@
+name: coopkit / Event Banners (reusable)
+
+# Reusable workflow that renders event banners from templates and frontmatter,
+# publishes them where coopkit.config.json says, and commits the image URLs.
+#
+# What it works on depends on the event that triggered the caller:
+#   pull_request    event files the PR adds
+#   anything else   every event that has no image yet (a catch-up run),
+#                   or exactly the files in `files`
+#
+# Author-association and fork checks happen here so the caller stays trivial.
+
+on:
+  workflow_call:
+    inputs:
+      files:
+        description: Event files to process, separated by spaces. Regenerates them even if they already have a coopkit banner.
+        type: string
+        default: ""
+      since:
+        description: On a catch-up run, skip events that start before this date (YYYY-MM-DD, or "today").
+        type: string
+        default: ""
+      events-glob:
+        description: Regex matching candidate event files (POSIX ERE, anchored).
+        type: string
+        default: '^events/.*\.md$'
+      events-exclude:
+        description: Regex excluding files from the match (e.g. templates).
+        type: string
+        default: '^events/_'
+      dry-run:
+        description: Render the banners into a workflow artifact. Nothing is published or committed.
+        type: boolean
+        default: false
+      config-path:
+        description: Path to coopkit.config.json in the caller's repo.
+        type: string
+        default: coopkit.config.json
+      package-version:
+        description: '@coopkit/banners version to invoke (npm dist-tag or semver).'
+        type: string
+        default: latest
+      bun-version:
+        description: Bun version to use on the runner.
+        type: string
+        default: "1.3.13"
+      lfs:
+        description: Download Git LFS files, for templates or fonts stored there.
+        type: boolean
+        default: false
+      bot-name:
+        description: Git user.name for the writeback commit.
+        type: string
+        default: coopkit-bot
+      bot-email:
+        description: Git user.email for the writeback commit.
+        type: string
+        default: 41898282+github-actions[bot]@users.noreply.github.com
+      commit-message:
+        description: Commit message subject for the writeback.
+        type: string
+        default: "chore(banners): add event banners"
+    secrets:
+      S3_ENDPOINT:
+        description: 'Storage API endpoint, for `"to": "s3"`. Not needed for AWS, or if the config sets it.'
+        required: false
+      S3_ACCESS_KEY_ID:
+        description: 'Storage access key ID, for `"to": "s3"`.'
+        required: false
+      S3_SECRET_ACCESS_KEY:
+        description: 'Storage secret access key, for `"to": "s3"`.'
+        required: false
+      PUSH_TOKEN:
+        description: Token for the writeback commit. Set it if checks must run on that commit, or if the branch is protected.
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  banners:
+    # Fork PRs cannot use GITHUB_TOKEN to push back; gate to same-repo PRs.
+    # Author association is restricted to project insiders. The other events can
+    # only be caused by someone with write access.
+    if: |
+      contains(fromJSON('["push", "schedule", "workflow_dispatch", "workflow_run", "repository_dispatch"]'), github.event_name) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.pull_request.author_association == 'OWNER' ||
+        github.event.pull_request.author_association == 'MEMBER' ||
+        github.event.pull_request.author_association == 'COLLABORATOR'))
+    runs-on: ubuntu-latest
+    # Two runs on one branch would race to push. Let the first one finish.
+    concurrency:
+      group: coopkit-banners-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
+    env:
+      BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
+    steps:
+      # The branch, not the commit that triggered the run: a job that ran before
+      # this one may have added events to it.
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.BRANCH }}
+          token: ${{ secrets.PUSH_TOKEN || github.token }}
+          lfs: ${{ inputs.lfs }}
+
+      # Decided before paying for the toolchain: most PRs that touch events/ only
+      # edit existing files.
+      - name: Find event files
+        id: events
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES: ${{ inputs.files }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENTS_GLOB: ${{ inputs.events-glob }}
+          EVENTS_EXCLUDE: ${{ inputs.events-exclude }}
+        run: |
+          set -euo pipefail
+          EVENT_LIST="$RUNNER_TEMP/coopkit-events.txt"
+          {
+            echo "EVENT_LIST=$EVENT_LIST"
+            echo "RESULT=$RUNNER_TEMP/coopkit-banners.json"
+            echo "PREVIEW_DIR=$RUNNER_TEMP/coopkit-banners"
+          } >> "$GITHUB_ENV"
+          matching() { grep -E "$EVENTS_GLOB" | grep -Ev "$EVENTS_EXCLUDE" || true; }
+
+          if [ -n "$FILES" ]; then
+            MODE=files
+            tr -s '[:space:]' '\n' <<< "$FILES" | sed '/^$/d' > "$EVENT_LIST"
+          elif [ -n "$PR_NUMBER" ]; then
+            # Only *added* files: fixing a typo in an old event is not a request
+            # for a new banner.
+            MODE=pull-request
+            ADDED=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate \
+              --jq '.[] | select(.status == "added") | .filename')
+            matching <<< "$ADDED" > "$EVENT_LIST"
+          else
+            MODE=catch-up
+            git -c core.quotePath=false ls-files | matching > "$EVENT_LIST"
+          fi
+
+          COUNT=$(wc -l < "$EVENT_LIST" | tr -d ' ')
+          echo "$COUNT event file(s) to look at ($MODE)."
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Bun
+        if: steps.events.outputs.count != '0'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ inputs.bun-version }}
+
+      # Only templates that live outside the repo are downloaded, and so cached.
+      - name: Cache downloaded templates
+        if: steps.events.outputs.count != '0' && hashFiles('**/*.manifest.json') != ''
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/coopkit
+          key: coopkit-templates-${{ hashFiles('**/*.manifest.json') }}
+          restore-keys: coopkit-templates-
+
+      # A failure is recorded rather than raised: banners that did work still get
+      # committed and shown, and the last step fails the job.
+      - name: Render and publish banners
+        id: run
+        if: steps.events.outputs.count != '0'
+        env:
+          MODE: ${{ steps.events.outputs.mode }}
+          SINCE: ${{ inputs.since }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          CONFIG_PATH: ${{ inputs.config-path }}
+          PACKAGE_VERSION: ${{ inputs.package-version }}
+          BANNERS_S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          BANNERS_S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          BANNERS_S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          ARGS=(--config "$CONFIG_PATH" --output "$RESULT")
+          if [ "$MODE" = catch-up ]; then
+            ARGS+=(--only-missing)
+            if [ -n "$SINCE" ]; then ARGS+=(--since "$SINCE"); fi
+          fi
+          if [ "$DRY_RUN" = true ]; then ARGS+=(--dry-run --out "$PREVIEW_DIR"); fi
+          while IFS= read -r FILE; do ARGS+=("$FILE"); done < "$EVENT_LIST"
+
+          OK=true
+          bunx --bun "@coopkit/banners@$PACKAGE_VERSION" create "${ARGS[@]}" || OK=false
+          echo "ok=$OK" >> "$GITHUB_OUTPUT"
+
+      - name: Upload previews
+        if: inputs.dry-run && steps.run.outcome == 'success'
+        uses: actions/upload-artifact@v6
+        with:
+          name: banners
+          path: ${{ env.PREVIEW_DIR }}
+          if-no-files-found: ignore
+
+      - name: Commit banners and URLs
+        id: commit
+        if: steps.run.outcome == 'success' && !inputs.dry-run
+        env:
+          BOT_NAME: ${{ inputs.bot-name }}
+          BOT_EMAIL: ${{ inputs.bot-email }}
+          COMMIT_MESSAGE: ${{ inputs.commit-message }}
+        run: |
+          set -euo pipefail
+          if [ -f "$RESULT" ]; then
+            jq -r '.changedFiles[]' "$RESULT" | while IFS= read -r FILE; do git add -- "$FILE"; done
+          fi
+
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git config user.name "$BOT_NAME"
+            git config user.email "$BOT_EMAIL"
+            git commit --quiet -m "$COMMIT_MESSAGE"
+            # Someone may have pushed while the banners were rendering.
+            for ATTEMPT in 1 2 3; do
+              if git push origin "HEAD:refs/heads/$BRANCH"; then break; fi
+              if [ "$ATTEMPT" = 3 ]; then
+                echo "::error::Could not push to $BRANCH. If the branch is protected, pass a PUSH_TOKEN that may bypass the protection."
+                exit 1
+              fi
+              git pull --quiet --rebase origin "$BRANCH"
+            done
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Report
+        if: ${{ !cancelled() && steps.run.outcome == 'success' }}
+        uses: actions/github-script@v8
+        env:
+          OK: ${{ steps.run.outputs.ok == 'true' && steps.commit.outcome != 'failure' }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        with:
+          script: |
+            const fs = require('fs');
+            const { OK, DRY_RUN, SHA, RESULT } = process.env;
+            const { owner, repo } = context.repo;
+            const repoUrl = `${context.serverUrl}/${owner}/${repo}`;
+            const runUrl = `${repoUrl}/actions/runs/${context.runId}`;
+            const events = fs.existsSync(RESULT) ? JSON.parse(fs.readFileSync(RESULT, 'utf8')).events : [];
+
+            // An image in the repo isn't online until the site is deployed, so
+            // show it from the commit. An uploaded one may still be cached in
+            // its previous version, which the query string gets around.
+            const preview = (banner) => banner.path
+              ? `${repoUrl}/blob/${SHA}/${banner.path.split('/').map(encodeURIComponent).join('/')}?raw=true`
+              : `${banner.url}?v=${banner.sha256.slice(0, 8)}`;
+            const image = ([name, banner], width) =>
+              `<img src="${preview(banner)}" width="${width}" alt="${name}" />`;
+
+            const skipped = events.filter((e) => e.status === 'skipped');
+            const sections = events.filter((e) => e.status !== 'skipped').map((event) => {
+              const title = `#### ${event.file ?? event.id}`;
+              if (event.status === 'failed') return [title, '', '````', event.error, '````'].join('\n');
+              const banners = Object.entries(event.banners);
+              const sizes = banners.map(([name, b]) => `[${name}](${b.url}) ${b.width}×${b.height}`);
+              if (DRY_RUN === 'true') return `${title}\n\n${banners.map(([name]) => name).join(', ')}`;
+              if (OK !== 'true' && !SHA) return `${title}\n\n${sizes.join(' · ')}`;
+              const [main, ...rest] = banners;
+              return [
+                title, '', image(main, 640), '', sizes.join(' · '),
+                ...(rest.length > 0
+                  ? ['', '<details><summary>Other sizes</summary>', '', rest.map((b) => image(b, 240)).join(' '), '', '</details>']
+                  : []),
+              ].join('\n');
+            });
+
+            // A catch-up run skips almost everything; only a short list is worth reading.
+            if (skipped.length > 10) sections.push(`Skipped ${skipped.length} events.`);
+            else if (skipped.length > 0) {
+              sections.push(skipped.map((e) => `- Skipped ${e.file ?? e.id}: ${e.reason}`).join('\n'));
+            }
+
+            const heading = OK !== 'true'
+              ? `❌ Some banners could not be made. See the [workflow run](${runUrl}) for details.`
+              : DRY_RUN === 'true'
+                ? `🖼️ Banner dry run: download the images from the [workflow run](${runUrl}).`
+                : '🖼️ Event banners';
+            const marker = '<!-- coopkit-banners -->';
+            // GitHub's limit for a comment is 65536 characters.
+            const body = [marker, heading, ...sections].join('\n\n').slice(0, 60000);
+            await core.summary.addRaw(body, true).write();
+
+            const issue_number = context.payload.pull_request?.number;
+            const nothingToSay = OK === 'true' && skipped.length === events.length;
+            if (!issue_number || nothingToSay) return;
+
+            // One comment per PR, updated on every run.
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.user?.type === 'Bot' && c.body?.startsWith(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail if a banner could not be made
+        if: steps.run.outputs.ok == 'false'
+        run: |
+          echo "::error::Some banners could not be made. See the 'Render and publish banners' step."
+          exit 1

@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           TAG_VERSION="${GITHUB_REF_NAME#v}"
           echo "Tag version: $TAG_VERSION"
-          for dir in packages/core packages/meetup; do
+          for dir in packages/core packages/meetup packages/banners; do
             PKG_VERSION=$(node -p "require('./$dir/package.json').version")
             if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
               echo "::error::$dir is version $PKG_VERSION but the tag is $TAG_VERSION. Bump package.json or fix the tag."
@@ -70,7 +70,7 @@ jobs:
             echo "  $dir OK ($PKG_VERSION)"
           done
 
-      - name: Publish packages (core before meetup)
+      - name: Publish packages (core first, the others depend on it)
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -123,3 +123,4 @@ jobs:
 
           publish_pkg packages/core
           publish_pkg packages/meetup
+          publish_pkg packages/banners

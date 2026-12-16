@@ -1,18 +1,19 @@
 # Releasing
 
-Both packages (`@coopkit/core`, `@coopkit/meetup`) are versioned together and
-published to npm by the [`Publish`](.github/workflows/publish.yml) workflow,
-using **npm Trusted Publishing** (OIDC) — no long-lived npm token in the repo,
-and provenance is attached automatically.
+All packages (`@coopkit/core`, `@coopkit/meetup`, `@coopkit/banners`) are
+versioned together and published to npm by the
+[`Publish`](.github/workflows/publish.yml) workflow, using **npm Trusted
+Publishing** (OIDC) — no long-lived npm token in the repo, and provenance is
+attached automatically.
 
 ## How publishing works
 
 - The workflow runs the npm CLI with `id-token: write`. npm exchanges a
   short-lived GitHub OIDC token for a publish token — there is no `NPM_TOKEN`
   secret.
-- It publishes `@coopkit/core` first, then `@coopkit/meetup`.
-- `@coopkit/meetup` declares `"@coopkit/core": "workspace:*"` in source (for
-  local dev). npm can't publish the `workspace:` protocol, so the workflow
+- It publishes `@coopkit/core` first, then the packages that depend on it.
+- `@coopkit/meetup` and `@coopkit/banners` declare
+  `"@coopkit/core": "workspace:*"` in source (for local dev). npm can't publish the `workspace:` protocol, so the workflow
   rewrites that dep to the concrete release version in the ephemeral checkout
   right before `npm publish`. The committed source keeps `workspace:*`.
 
@@ -26,19 +27,26 @@ Trusted Publishing is configured on npmjs.com **per package**, and a package
 must already exist before you can add a trusted publisher. So there's a
 bootstrap for the very first release of each package:
 
-1. **Bootstrap publish (once per package).** Publish `0.1.0` of each package a
-   first time using a granular npm token with publish rights — e.g. locally:
+1. **Bootstrap publish (once per package).** Publish each package a first time
+   using a granular npm token with publish rights — e.g. locally, for a new
+   package at version `0.5.0` (`@coopkit/core` `0.5.0` must be on npm already):
 
    ```bash
    bun run build
-   cd packages/core   && npm publish --access public
-   cd ../meetup       && npm pkg set dependencies.@coopkit/core=0.1.0 && npm publish --access public
+   cd packages/banners
+   npm pkg set dependencies.@coopkit/core=0.5.0
+   npm publish --access public
+   git checkout package.json   # back to workspace:*
    ```
 
    (You'll need `npm login` or `NPM_TOKEN` in your shell for this one-time step.)
 
-2. **Configure the trusted publisher.** On npmjs.com, for **each** of
-   `@coopkit/core` and `@coopkit/meetup`: package → **Settings → Trusted
+   A new package joins an existing release this way: tag as usual, let the
+   workflow publish the other packages and fail on the new one, then bootstrap
+   it by hand. From the next release on, the workflow publishes all of them.
+
+2. **Configure the trusted publisher.** On npmjs.com, for **each**
+   package: package → **Settings → Trusted
    Publishing → Add GitHub Actions publisher**:
    - Organization/owner: `cppserbia`
    - Repository: `coopkit`
@@ -49,8 +57,8 @@ bootstrap for the very first release of each package:
 
 ## Cutting a release
 
-1. Bump `version` in **both** `packages/core/package.json` and
-   `packages/meetup/package.json` to the same value (e.g. `0.2.0`). Commit to `main`.
+1. Bump `version` in **every** `packages/*/package.json` to the same value
+   (e.g. `0.2.0`). Commit to `main`.
 2. Tag and push:
 
    ```bash
@@ -58,13 +66,13 @@ bootstrap for the very first release of each package:
    git push origin v0.2.0
    ```
 
-3. The `Publish` workflow builds, typechecks, tests, verifies both versions
-   equal the tag, then publishes both packages via Trusted Publishing.
+3. The `Publish` workflow builds, typechecks, tests, verifies all versions
+   equal the tag, then publishes the packages via Trusted Publishing.
 
 ## Dry run
 
 Use **Actions → Publish → Run workflow** with `dry_run` checked (the default).
-It runs `npm publish --dry-run` for both packages — no registry writes, no auth,
+It runs `npm publish --dry-run` for every package — no registry writes, no auth,
 and it works even before the bootstrap is done.
 
 ## Behavior notes
